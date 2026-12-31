@@ -8,7 +8,9 @@ Công cụ web ghép logo Chương Tiến Granite vào ảnh.
 - Công cụ tự tìm vùng trống, ít chi tiết và tránh phần giữa ảnh để đặt logo.
 - Nền sáng thì dùng logo màu, nền tối thì dùng logo trắng.
 - Kéo logo để đổi vị trí; chụm 2 ngón (hoặc lăn chuột) trên logo để đổi cỡ.
-- Tải từng ảnh hoặc tải tất cả thành file .zip. Ảnh giữ nguyên độ phân giải.
+- Máy tính: tải từng ảnh hoặc tải tất cả thành file .zip.
+- Điện thoại: nút "Lưu tất cả vào Ảnh" mở bảng chia sẻ, chọn "Lưu hình ảnh" là ảnh vào thẳng thư viện, không cần zip.
+- Ảnh giữ nguyên độ phân giải.
 
 Mọi xử lý chạy ngay trong trình duyệt, ảnh không được gửi lên máy chủ nào.
 

@@ -265,6 +265,7 @@ function show(){
   const has=items.length>0;
   $('empty').hidden=has; $('cv').hidden=!has; $('hint').hidden=!has;
   $('dlOne').disabled=!has; $('dlAll').disabled=!has;
+  if($('dlOne')._ready||$('dlAll')._ready) setLabels();
   if(!has){ $('info').textContent=''; return; }
   const it=items[cur];
   render(it,$('cv'));
@@ -393,12 +394,37 @@ function toBlob(it){
   const type = /png$/i.test(it.name)?'image/png':'image/jpeg';
   return new Promise(r=>c.toBlob(b=>r({blob:b,name:outName(it.name,type)}),type,0.93));
 }
-let DL=null; (async()=>{ try{ DL=await window.claude?.use?.('downloads'); }catch(e){} })();
+let DL=null; (async()=>{ try{ DL=await window.claude?.use?.('downloads'); }catch(e){} if(typeof setLabels==='function') setLabels(); })();
 async function save(blob,name){
   if(DL){ try{ await DL.save({filename:name,data:blob}); $('info').textContent='Đã lưu: '+name; }
     catch(e){ $('info').textContent = e?.code==='declined' ? 'Đã huỷ lưu file.' : 'Không lưu được file ('+(e?.code||'lỗi')+').'; } return; }
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); }
-$('dlOne').onclick=async()=>{ const {blob,name}=await toBlob(items[cur]); save(blob,name); };
+// ---- phones: share sheet ("Lưu hình ảnh") instead of downloads/zip ----
+const SHARE=(()=>{ try{ return matchMedia('(hover:none)').matches && !!navigator.canShare &&
+  navigator.canShare({files:[new File([new Uint8Array(1)],'a.jpg',{type:'image/jpeg'})]}); }catch(e){ return false; } })();
+const LBL={dlOne:['Tải ảnh đang xem','Lưu ảnh này'], dlAll:['Tải tất cả (.zip)','Lưu tất cả vào Ảnh']};
+function useShare(){ return SHARE && !DL; }
+function setLabels(){ for(const id in LBL){ const b=$(id); b._ready=null; b.textContent=LBL[id][useShare()?1:0]; } }
+async function toFile(it){ const {blob,name}=await toBlob(it); return new File([blob],name,{type:blob.type}); }
+async function shareFiles(files){
+  try{ await navigator.share({files}); $('info').textContent='Chọn "Lưu hình ảnh" trong bảng chia sẻ để lưu vào thư viện ảnh.'; return true; }
+  catch(e){ if(e.name==='AbortError'){ $('info').textContent='Đã huỷ lưu.'; return true; }
+    if(e.name==='NotAllowedError') return false;
+    $('info').textContent='Không mở được bảng chia sẻ: '+e.message; return true; }
+}
+async function shareFlow(id,list){
+  const b=$(id);
+  if(b._ready){ const f=b._ready; setLabels(); await shareFiles(f); return; }
+  b.disabled=true; const files=[];
+  for(let i=0;i<list.length;i++){ b.textContent=list.length>1?`Đang xử lý ${i+1}/${list.length}…`:'Đang xử lý…'; files.push(await toFile(list[i])); }
+  b.disabled=false; b.textContent=LBL[id][1];
+  // the browser may refuse because preparing took too long after the tap: then ask for a second tap
+  if(!(await shareFiles(files))){ b._ready=files; b.textContent='✓ Đã sẵn sàng – chạm để lưu'; }
+}
+setLabels(); setTimeout(setLabels,1500);
+$('dlOne').onclick=async()=>{
+  if(useShare()) return shareFlow('dlOne',[items[cur]]);
+  const {blob,name}=await toBlob(items[cur]); save(blob,name); };
 
 // minimal ZIP (store, no compression)
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
@@ -425,6 +451,7 @@ function makeZip(files){
   return new Blob([...parts,...central,e.buffer],{type:'application/zip'});
 }
 $('dlAll').onclick=async()=>{
+  if(useShare()) return shareFlow('dlAll',items);
   const b=$('dlAll'); b.disabled=true; const t=b.textContent;
   const files=[];
   for(let i=0;i<items.length;i++){ b.textContent=`Đang xử lý ${i+1}/${items.length}…`; const {blob,name}=await toBlob(items[i]); files.push({name,data:new Uint8Array(await blob.arrayBuffer())}); }
